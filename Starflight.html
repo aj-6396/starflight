@@ -488,6 +488,7 @@ const award=n=>{const c=cr(n);score+=c;save.credits+=c;persist()};
 $('msb').onpointerdown=launch;
 function showMenu(t,m,b,s){
   state=s;firing=boosting=false;turnX=turnY=0;
+  if(s==='pause'&&!bgm.paused)fadeMusic(0,true);
   if(locked()){wasLocked=false;document.exitPointerLock()}
   cv.style.cursor='';
   $('title').textContent=t;$('msg').textContent=m;$('go').textContent=b;
@@ -526,8 +527,19 @@ $('go').onclick=()=>{
   start();
 };
 const bgm=$('bgm');bgm.volume=.45;
-let muted=false;
-function playMusic(){if(!muted&&bgm.paused)bgm.play().catch(()=>{})}
+let muted=false,fadeTimer=0;
+function fadeMusic(to,pauseAfter){
+  clearInterval(fadeTimer);
+  const step=(to-bgm.volume)/12;
+  fadeTimer=setInterval(()=>{
+    const next=bgm.volume+step;
+    if((step>=0&&next>=to)||(step<=0&&next<=to)){
+      bgm.volume=to;clearInterval(fadeTimer);
+      if(pauseAfter)bgm.pause();
+    }else bgm.volume=next;
+  },30);
+}
+function playMusic(){if(muted)return;if(bgm.paused){bgm.volume=0;bgm.play().then(()=>fadeMusic(.45,false)).catch(()=>{})}else fadeMusic(.45,false)}
 function toggleMute(){muted=!muted;bgm.muted=muted;$('mute').textContent=muted?'Music: Off':'Music: On';if(!muted)playMusic()}
 $('mute').onclick=()=>{toggleMute();$('mute').blur()};
 addEventListener('pointerdown',playMusic,{once:true});

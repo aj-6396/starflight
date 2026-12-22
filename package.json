@@ -1,0 +1,12 @@
+{
+  "name": "starflight",
+  "version": "1.0.0",
+  "description": "3D space flight simulator with Co-op PvE and PvP Dogfight multiplayer",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

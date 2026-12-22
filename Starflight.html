@@ -531,6 +531,8 @@ function playMusic(){if(!muted&&bgm.paused)bgm.play().catch(()=>{})}
 function toggleMute(){muted=!muted;bgm.muted=muted;$('mute').textContent=muted?'Music: Off':'Music: On';if(!muted)playMusic()}
 $('mute').onclick=()=>{toggleMute();$('mute').blur()};
 addEventListener('pointerdown',playMusic,{once:true});
+addEventListener('keydown',playMusic,{once:true});
+playMusic();
 function start(){
   state='play';mx=my=0;camera.clearViewOffset();
   $('menu').style.display='none';$('hud').style.display='';

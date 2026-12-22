@@ -4,5 +4,25 @@
       "source": "/",
       "destination": "/Starflight.html"
     }
+  ],
+  "headers": [
+    {
+      "source": "/(.*\\.mp3|.*\\.png|.*\\.jpg)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/(Starflight\\.html)?",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    }
   ]
 }

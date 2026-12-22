@@ -14,9 +14,12 @@ const MIME = {
   '.json': 'application/json; charset=utf-8',
   '.mp3': 'audio/mpeg',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
 };
+
+const FOES_PAY = { Dart: 150, Wasp: 250, Brute: 700, Lancer: 500 };
 
 const server = http.createServer((req, res) => {
   const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
@@ -43,6 +46,7 @@ const server = http.createServer((req, res) => {
 
     const ext = path.extname(fullPath).toLowerCase();
     const contentType = MIME[ext] || 'application/octet-stream';
+    const cacheControl = ext === '.html' ? 'public, max-age=0, must-revalidate' : 'public, max-age=31536000, immutable';
     const range = req.headers.range;
 
     if (range) {
@@ -64,6 +68,7 @@ const server = http.createServer((req, res) => {
         'Content-Range': `bytes ${start}-${end}/${stat.size}`,
         'Accept-Ranges': 'bytes',
         'Content-Length': end - start + 1,
+        'Cache-Control': cacheControl,
       });
       fs.createReadStream(fullPath, { start, end }).pipe(res);
       return;
@@ -73,12 +78,13 @@ const server = http.createServer((req, res) => {
       'Content-Type': contentType,
       'Content-Length': stat.size,
       'Accept-Ranges': 'bytes',
+      'Cache-Control': cacheControl,
     });
     fs.createReadStream(fullPath).pipe(res);
   });
 });
 
-const wss = new WebSocketServer({ server });
+const wss = new WebSocketServer({ server, maxPayload: 16 * 1024 });
 const rooms = new Map();
 let nextClientId = 1;
 
@@ -180,6 +186,8 @@ wss.on('connection', (ws) => {
     name: 'Pilot',
     ship: 0,
     isAlive: true,
+    rateWindow: Date.now(),
+    rateCount: 0,
   };
 
   send(ws, { type: 'welcome', id: client.id, rooms: publicRoomsList() });
@@ -189,6 +197,13 @@ wss.on('connection', (ws) => {
   });
 
   ws.on('message', (raw) => {
+    const now = Date.now();
+    if (now - client.rateWindow >= 1000) {
+      client.rateWindow = now;
+      client.rateCount = 0;
+    }
+    if (++client.rateCount > 60) return;
+
     let msg;
     try {
       msg = JSON.parse(raw.toString());
@@ -371,13 +386,14 @@ wss.on('connection', (ws) => {
         if (room.mode !== 'pvp') return;
         const target = room.players.get(msg.targetId);
         if (!target || !target.alive || target.id === self.id) return;
-        const dmg = Math.max(1, Math.min(200, Number(msg.dmg) || 10));
+        const weapon = msg.weapon === 'missile' ? 'missile' : 'laser';
+        const dmg = weapon === 'missile' ? 45 : 12;
         send(target.ws, {
           type: 'you_hit',
           fromId: self.id,
           fromName: self.name,
           dmg,
-          weapon: msg.weapon === 'missile' ? 'missile' : 'laser',
+          weapon,
         });
         break;
       }
@@ -483,7 +499,7 @@ wss.on('connection', (ws) => {
             type: 'foe_destroyed',
             foeId: msg.foeId,
             kind: msg.kind,
-            pay: msg.pay,
+            pay: FOES_PAY[msg.kind] || 150,
             killerId: msg.killerId,
             killerName: msg.killerName,
             pos: msg.pos,

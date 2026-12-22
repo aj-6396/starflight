@@ -65,7 +65,7 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
 .room-item:hover{border-color:var(--ice)}
 #feed{top:calc(74px + env(safe-area-inset-top,0px));left:20px;display:flex;flex-direction:column;gap:3px;font-size:12px;max-width:300px}
 .feed-line{background:#01020899;padding:2px 7px;border-left:2px solid var(--amber);color:#eef6ff;transition:opacity .4s}
-#roster{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#030814eb;border:1px solid #ffb45466;padding:14px 18px;min-width:300px;max-width:90vw;z-index:15;display:none;pointer-events:none}
+#roster{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#030814eb;border:1px solid #ffb45466;padding:14px 18px;min-width:300px;max-width:90vw;z-index:15;display:none;pointer-events:auto}
 #roster h3{margin:0 0 8px;color:var(--ice);font-size:15px;display:flex;justify-content:space-between;gap:16px}
 #roster table{width:100%;border-collapse:collapse;font-size:12px}
 #roster th,#roster td{text-align:left;padding:4px 8px;border-bottom:1px solid #ffb45422}
@@ -90,7 +90,7 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
   <button class="t" id="msb" style="right:110px">Missile</button>
   <button class="t" id="boost" style="left:20px">Boost</button>
 </div>
-<div id="roster"><h3><span id="rosterTitle">Squadron</span><span id="rosterMode"></span></h3><table><thead><tr><th>Pilot</th><th>Ship</th><th>K</th><th>D</th><th>Gates</th></tr></thead><tbody id="rosterBody"></tbody></table></div>
+<div id="roster"><h3><span id="rosterTitle">Squadron</span><span id="rosterMode"></span></h3><table><thead><tr><th>Pilot</th><th>Ship</th><th>K</th><th>D</th><th>Gates</th></tr></thead><tbody id="rosterBody"></tbody></table><div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end"><button type="button" class="mp-btn" id="copyInvite" style="padding:5px 10px;font-size:12px">Copy Invite Link</button></div></div>
 <div id="chatBox"><input id="chatIn" type="text" maxlength="120" placeholder="Send message (Enter)..."></div>
 <div id="menu">
   <h1 id="title">Starflight</h1>
@@ -114,9 +114,9 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
   <p class="help">Mouse or arrows steer, W and S throttle, A and D roll, Space fires, E launches missiles, Shift boosts, Tab scoreboard, T chat, P or Esc pauses, M mutes.</p>
   <p class="help" style="opacity:.45">Music: Dark Season 1 – Opening Credits / Intro</p>
 </div>
-<button id="roomTag" title="Click to view scoreboard"></button>
+<button id="roomTag" title="Click to view scoreboard & invite link"></button>
 <button id="mute" aria-label="Toggle music">Music: On</button>
-<audio id="bgm" src="Dark Season 1 - Opening Credits _ Intro.mp3" loop preload="auto"></audio>
+<audio id="bgm" src="Dark Season 1 - Opening Credits _ Intro.mp3" loop preload="none"></audio>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
@@ -260,7 +260,7 @@ function rockGeo(seed,detail){
   return g;
 }
 // detailed meshes up close, light ones far away
-const rockHi=[1,2,3,4,5].map(k=>rockGeo(k,22)),rockLo=[1,2,3,4,5].map(k=>rockGeo(k,5));
+const rockHi=[1,2,3,4,5].map(k=>rockGeo(k,13)),rockLo=[1,2,3,4,5].map(k=>rockGeo(k,5));
 function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function place(r,near,rng=Math.random,origin=ship.position){
   const rr=(a,b)=>a+rng()*(b-a);
@@ -290,8 +290,40 @@ const dust=new THREE.Points(dustG,new THREE.PointsMaterial({size:.35,map:dot,col
 dust.frustumCulled=false;scene.add(dust);
 const shots=[],sparks=[];
 const laserG=new THREE.CylinderGeometry(.12,.12,7,6).rotateX(Math.PI/2),laserM=new THREE.MeshBasicMaterial({color:0xff6a3d}),remoteLaserM=new THREE.MeshBasicMaterial({color:0x7ce2ff});
+let ac=null;
+function sfx(type){
+  if(muted)return;
+  try{
+    if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();
+    if(ac.state==='suspended')ac.resume();
+    const t=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();
+    o.connect(g);g.connect(ac.destination);
+    if(type==='laser'){
+      o.type='sawtooth';o.frequency.setValueAtTime(760,t);o.frequency.exponentialRampToValueAtTime(160,t+.09);
+      g.gain.setValueAtTime(.07,t);g.gain.exponentialRampToValueAtTime(.001,t+.09);
+      o.start(t);o.stop(t+.09);
+    }else if(type==='missile'){
+      o.type='triangle';o.frequency.setValueAtTime(280,t);o.frequency.exponentialRampToValueAtTime(920,t+.22);
+      g.gain.setValueAtTime(.11,t);g.gain.exponentialRampToValueAtTime(.001,t+.24);
+      o.start(t);o.stop(t+.24);
+    }else if(type==='gate'){
+      o.type='sine';o.frequency.setValueAtTime(520,t);o.frequency.exponentialRampToValueAtTime(1040,t+.25);
+      g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.28);
+      o.start(t);o.stop(t+.28);
+    }else if(type==='hit'){
+      o.type='square';o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(45,t+.14);
+      g.gain.setValueAtTime(.14,t);g.gain.exponentialRampToValueAtTime(.001,t+.15);
+      o.start(t);o.stop(t+.15);
+    }else if(type==='boom'){
+      o.type='sawtooth';o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(28,t+.35);
+      g.gain.setValueAtTime(.16,t);g.gain.exponentialRampToValueAtTime(.001,t+.36);
+      o.start(t);o.stop(t+.36);
+    }
+  }catch{}
+}
 function fire(){
   if(cool>0)return;cool=spec.rate;
+  sfx('laser');
   const out=[];
   for(const s of[-1,1]){
     const m=new THREE.Mesh(laserG,laserM);
@@ -360,12 +392,14 @@ function launch(){
     out.push({pos:m.position.toArray(),dir:m.dir.toArray(),v:m.v,targetId:m.targetPlayerId,targetFoeId:m.target?m.target.foeId:null});
   }
   if(mp.room)mpSend({type:'missile',missiles:out});
+  sfx('missile');
   say(targets.length?`Two missiles locked on ${[...new Set(targets.slice(0,2).map(e=>e.kind))].join(' and ')}`:'Two missiles fired with no target');
 }
 function dropMissile(m){scene.remove(m);const idx=missiles.indexOf(m);if(idx>=0)missiles.splice(idx,1)}
 function applyFoeDamage(foe,dmg,killerId,killerName,weapon){
   foe.hp-=dmg;
   if(foe.hp<=0){
+    sfx('boom');
     if(!mp.room||killerId===mp.selfId){
       award(foe.t.pay);
       say(`${weapon==='missile'?'Missile destroyed':'Destroyed'} a ${foe.kind}, +${cr(foe.t.pay)}`);
@@ -745,6 +779,11 @@ function start(){
 
 /* Loop */
 const rad=$('radar').getContext('2d'),clock=new THREE.Clock();
+let syncTimer=0;
+function relocateRock(r){
+  place(r,500);
+  if(mp.room)mpSend({type:'rock_destroyed',idx:rocks.indexOf(r),pos:r.position.toArray(),r:r.r,hp:r.hp});
+}
 function update(dt){
   // tiny dead zone, finer control near the centre
   const dead=v=>{const a=Math.max(0,Math.abs(v)-.02)/.98;return Math.sign(v)*Math.pow(a,1.4)};
@@ -768,9 +807,10 @@ function update(dt){
     r.rotation.x+=r.spin.x*dt;r.rotation.y+=r.spin.y*dt;
     const d=r.position.distanceTo(ship.position);
     r.geometry=(d<r.r*14+70?rockHi:rockLo)[rocks.indexOf(r)%5];
-    if(d>900)place(r,500);
+    if(d>900&&!mp.room)place(r,500);
     else if(d<r.r+1.8){
-      shield-=8+r.r;say('Asteroid collision');shake=1;burst(r.position,30,r.r*.6);place(r,500);
+      shield-=8+r.r;sfx('hit');say('Asteroid collision');shake=1;burst(r.position,30,r.r*.6);relocateRock(r);
+      lastHitBy=null;
     }
   }
   for(let i=shots.length-1;i>=0;i--){
@@ -779,15 +819,45 @@ function update(dt){
     const hit=rocks.find(r=>line.closestPointToPoint(r.position,true,q).distanceTo(r.position)<r.r);
     if(hit){
       burst(q,6,2);s.life=0;
-      if(--hit.hp<=0){say(`Asteroid destroyed, +${cr(Math.round(hit.r)*10)}`);award(Math.round(hit.r)*10);burst(hit.position,35,hit.r*.7);place(hit,500)}
+      if(!s.remote&&--hit.hp<=0){sfx('boom');say(`Asteroid destroyed, +${cr(Math.round(hit.r)*10)}`);award(Math.round(hit.r)*10);burst(hit.position,35,hit.r*.7);relocateRock(hit)}
+    }
+    if(s.life>0&&!s.remote&&mp.room&&mp.mode==='pvp'){
+      for(const r of remotes.values()){
+        if(!r.alive)continue;
+        if(line.closestPointToPoint(r.mesh.position,true,q).distanceTo(r.mesh.position)<4.2){
+          s.life=0;burst(q,10,2.5);
+          mpSend({type:'player_hit',targetId:r.id,dmg:12,weapon:'laser'});
+          break;
+        }
+      }
     }
     if(s.life<=0){scene.remove(s);shots.splice(i,1)}
   }
   updateFoes(dt);
   const g=gate.position.distanceTo(ship.position);
-  if(g<17){gates++;award(500);say('Gate cleared, +25, boost refilled');energy=100;burst(gate.position,40,5);moveGate()}
-  else if(g>900)moveGate();
-  if(shield<=0){shield=0;showMenu('Ship lost',`You earned ${score} credits and cleared ${gates} gates.`,'Fly again','over')}
+  if(g<17){
+    gates++;award(500);sfx('gate');say('Gate cleared, +25, boost refilled');energy=100;burst(gate.position,40,5);
+    moveGate();
+    if(mp.room)mpSend({type:'gate_clear',nextPos:gate.position.toArray()});
+  }
+  else if(g>900&&!mp.room)moveGate();
+  if(mp.room){
+    syncTimer+=dt;
+    if(syncTimer>=.05){
+      syncTimer=0;
+      mpSend({type:'state',pos:ship.position.toArray(),quat:ship.quaternion.toArray(),speed,shield,maxShield:spec.shield,alive:shield>0});
+    }
+  }
+  if(shield<=0){
+    shield=0;sfx('boom');
+    if(mp.room){
+      mp.alive=false;
+      mpSend({type:'player_died',killerId:lastHitBy?lastHitBy.id:null,weapon:lastHitBy?lastHitBy.weapon:'collision'});
+      showMenu('Ship destroyed',lastHitBy?`Eliminated by ${lastHitBy.name}.`:`You earned ${score} credits and cleared ${gates} gates.`,'Respawn','over');
+    }else{
+      showMenu('Ship lost',`You earned ${score} credits and cleared ${gates} gates.`,'Fly again','over');
+    }
+  }
 }
 function effects(dt){
   for(let i=sparks.length-1;i>=0;i--){
@@ -1175,6 +1245,14 @@ function handleMp(msg){
       break;
   }
 }
+const P2P_CFG={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]}};
+function copyInviteLink(){
+  if(!mp.room)return;
+  const url=`${location.origin}${location.pathname}?room=${mp.room}`;
+  if(navigator.clipboard)navigator.clipboard.writeText(url).then(()=>addFeed(`Invite link copied: ${mp.room}`,'#66e39b')).catch(()=>addFeed(`Room code: ${mp.room}`,'#9fd8ff'));
+  else addFeed(`Room code: ${mp.room}`,'#9fd8ff');
+}
+$('copyInvite').onclick=copyInviteLink;
 function initP2P(){
   if(typeof Peer==='undefined'){$('mpState').textContent='Offline (Solo ready)';return}
   mp.transport='p2p';mp.connected=true;
@@ -1187,15 +1265,13 @@ function p2pCreateRoom(){
   let code='';for(let i=0;i<4;i++)code+=chars[Math.floor(Math.random()*chars.length)];
   $('mpState').textContent='Creating P2P room...';
   if(mp.peer)try{mp.peer.destroy()}catch{}
-  const peer=new Peer('starflight-'+code);
+  const peer=new Peer('starflight-'+code,P2P_CFG);
   mp.peer=peer;let nextId=2;
   peer.on('open',()=>{
     $('mpState').textContent='P2P Ready (Vercel)';
     const seed=Math.floor(Math.random()*0x7fffffff)||1337;
     handleMp({type:'room_joined',code,mode:mp.selectedMode,hostId:'p1',selfId:'p1',worldSeed:seed,gatePos:[0,0,-380],spawnPos:[0,0,0],players:[]});
-    const url=`${location.origin}${location.pathname}?room=${code}`;
-    if(navigator.clipboard)navigator.clipboard.writeText(url).catch(()=>{});
-    addFeed(`Invite link copied: ?room=${code}`,'#66e39b');
+    addFeed(`Room ${code} ready — click ROOM badge to copy invite`,'#66e39b');
   });
   peer.on('connection',conn=>{
     let pid=null;
@@ -1254,28 +1330,34 @@ function p2pCreateRoom(){
 function p2pJoinRoom(code){
   $('mpState').textContent=`Joining ${code}...`;
   if(mp.peer)try{mp.peer.destroy()}catch{}
-  const peer=new Peer();
+  const peer=new Peer(P2P_CFG);
   mp.peer=peer;
+  let joined=false;
+  const timer=setTimeout(()=>{
+    if(!joined){say(`Connection to "${code}" timed out (host offline or NAT blocked)`);$('mpState').textContent='P2P Ready (Vercel)';try{peer.destroy()}catch{}}
+  },8000);
   peer.on('open',()=>{
     const conn=peer.connect('starflight-'+code,{reliable:true});
     mp.hostConn=conn;
-    conn.on('open',()=>{$('mpState').textContent='P2P Ready (Vercel)';conn.send({type:'join_hello',name:mpName(),ship:save.ship})});
+    conn.on('open',()=>{joined=true;clearTimeout(timer);$('mpState').textContent='P2P Ready (Vercel)';conn.send({type:'join_hello',name:mpName(),ship:save.ship})});
     conn.on('data',msg=>{if(msg&&typeof msg.type==='string')handleMp(msg)});
-    conn.on('close',()=>{if(mp.room){addFeed('Host disconnected','#ff5d5d');home()}});
-    conn.on('error',()=>{say('Could not connect to room '+code);$('mpState').textContent='P2P Ready (Vercel)'});
+    conn.on('close',()=>{clearTimeout(timer);if(mp.room){addFeed('Host disconnected','#ff5d5d');home()}});
+    conn.on('error',()=>{clearTimeout(timer);say('Could not connect to room '+code);$('mpState').textContent='P2P Ready (Vercel)'});
   });
-  peer.on('error',()=>{say(`Room "${code}" not found`);$('mpState').textContent='P2P Ready (Vercel)'});
+  peer.on('error',()=>{clearTimeout(timer);say(`Room "${code}" not found`);$('mpState').textContent='P2P Ready (Vercel)'});
 }
 function mpConnect(){
-  if(location.protocol==='file:'){initP2P();return}
+  if(location.protocol==='file:'||location.hostname.endsWith('.vercel.app')){initP2P();return}
   const proto=location.protocol==='https:'?'wss:':'ws:';
   let opened=false;
   try{
     const ws=new WebSocket(`${proto}//${location.host}`);
     mp.ws=ws;
-    ws.onopen=()=>{opened=true;mp.transport='ws';mp.connected=true;$('mpDot').classList.add('on');$('mpState').textContent='Online'};
+    const fb=setTimeout(()=>{if(!opened){try{ws.close()}catch{}initP2P()}},1200);
+    ws.onopen=()=>{opened=true;clearTimeout(fb);mp.transport='ws';mp.connected=true;$('mpDot').classList.add('on');$('mpState').textContent='Online'};
     ws.onmessage=e=>{try{handleMp(JSON.parse(e.data))}catch{}};
     ws.onclose=()=>{
+      clearTimeout(fb);
       if(!opened){initP2P();return}
       mp.connected=false;$('mpDot').classList.remove('on');$('mpState').textContent='Offline (reconnecting...)';
       setTimeout(mpConnect,3000);
@@ -1284,7 +1366,7 @@ function mpConnect(){
   }catch{initP2P()}
 }
 const urlRoom=new URLSearchParams(location.search).get('room');
-if(urlRoom)$('roomCode').value=urlRoom.toUpperCase().slice(0,6);
+if(urlRoom){const rc=urlRoom.toUpperCase().slice(0,6);$('roomCode').value=rc;$('joinRoom').textContent=`Join ${rc}`;$('joinRoom').classList.add('primary')}
 $('modeCoop').onclick=()=>{mp.selectedMode='coop';$('modeCoop').classList.add('active');$('modePvp').classList.remove('active')};
 $('modePvp').onclick=()=>{mp.selectedMode='pvp';$('modePvp').classList.add('active');$('modeCoop').classList.remove('active')};
 $('refreshRooms').onclick=()=>mpSend({type:'list_rooms'});
